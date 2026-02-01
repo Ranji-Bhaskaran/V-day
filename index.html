@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Valentine?</title>
+  <style>
+    :root{
+      --bg1:#05050b;
+      --bg2:#0a0b18;
+      --card: rgba(10, 12, 28, 0.55);
+      --border: rgba(255,255,255,0.14);
+      --text: rgba(255,255,255,0.92);
+      --muted: rgba(255,255,255,0.72);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:var(--text);
+      overflow:hidden;
+      background: radial-gradient(1200px 800px at 50% 30%, #11153a 0%, var(--bg1) 55%, #000 100%);
+    }
+
+    /* Fullscreen canvas */
+    canvas#space{
+      position:fixed;
+      inset:0;
+      width:100%;
+      height:100%;
+      display:block;
+      z-index:0;
+    }
+
+    /* Overlay container */
+    .wrap{
+      position:relative;
+      z-index:1;
+      height:100%;
+      display:grid;
+      place-items:center;
+      padding:24px;
+    }
+
+    .card{
+      width:min(560px, 92vw);
+      padding:28px 24px;
+      background: var(--card);
+      border:1px solid var(--border);
+      border-radius:18px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 60px rgba(0,0,0,0.55);
+      text-align:center;
+    }
+
+    .badge{
+      display:inline-block;
+      padding:7px 12px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      font-size:13px;
+      letter-spacing:0.3px;
+      color:var(--muted);
+      margin-bottom:14px;
+    }
+
+    h1{
+      margin:10px 0 10px;
+      font-size: clamp(26px, 3.2vw, 38px);
+      line-height:1.15;
+      letter-spacing:0.2px;
+    }
+
+    p{
+      margin: 8px auto 18px;
+      color:var(--muted);
+      font-size: 15.5px;
+      line-height:1.55;
+      max-width: 48ch;
+    }
+
+    .btns{
+      display:flex;
+      gap:12px;
+      justify-content:center;
+      flex-wrap:wrap;
+      margin-top:14px;
+    }
+    button{
+      border:0;
+      padding:12px 16px;
+      border-radius:12px;
+      font-weight:650;
+      cursor:pointer;
+      transition: transform .15s ease, filter .15s ease, opacity .15s ease;
+      font-size:15px;
+      user-select:none;
+    }
+    button:active{ transform: scale(0.98); }
+
+    .yes{
+      background: linear-gradient(135deg, #ff4fb6, #7c4dff);
+      color:white;
+      box-shadow: 0 10px 30px rgba(170, 90, 255, 0.35);
+    }
+    .yes:hover{ filter: brightness(1.06); transform: translateY(-1px); }
+
+    .no{
+      background: rgba(255,255,255,0.07);
+      color: rgba(255,255,255,0.85);
+      border:1px solid rgba(255,255,255,0.14);
+      position:relative;
+    }
+    .no:hover{ filter: brightness(1.08); }
+
+    .footer{
+      margin-top:14px;
+      font-size:12.5px;
+      color: rgba(255,255,255,0.55);
+    }
+
+    .result{
+      margin-top:16px;
+      padding:12px 14px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      display:none;
+    }
+
+    /* Confetti canvas overlay */
+    canvas#confetti{
+      position:fixed;
+      inset:0;
+      width:100%;
+      height:100%;
+      pointer-events:none;
+      z-index:2;
+      display:none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="space" aria-hidden="true"></canvas>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <div class="wrap">
+    <div class="card" role="dialog" aria-label="Valentine ask">
+      <div class="badge">Transmission received 💫</div>
+      <h1>Hey <span id="name">Vichuuuuu</span>,<br/>will you be my Valentine?</h1>
+      <p>
+        Oiii chello, i lovuuuu d 💖, not jus this year but every year willll u beeee my valentineeee ??
+      </p>
+
+      <div class="btns">
+        <button class="yes" id="yesBtn">Yes 💖</button>
+        <button class="no" id="noBtn">No 🙃</button>
+      </div>
+
+      <div class="result" id="resultBox"></div>
+      <div class="footer">Un anbudaiya Ranjiii</div>
+    </div>
+  </div>
+
+  <script>
+    // ======= Easy customization (edit these) =======
+    const HER_NAME = "Vichuuuuu";
+    const YES_MESSAGE = `Okayyyy 😭💖\nHe he.\n\nMudichi viteenga ponga... U just subscribed to free valentine pack of ranji.\n Tell the code word Ilthakasaiya and he will give u kisses.`;
+    // ==============================================
+
+    document.getElementById("name").textContent = HER_NAME;
+
+    // -------- Starfield canvas background --------
+    const canvas = document.getElementById("space");
+    const ctx = canvas.getContext("2d", { alpha: true });
+
+    let w, h, dpr;
+    function resize(){
+      dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      w = canvas.width = Math.floor(window.innerWidth * dpr);
+      h = canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = window.innerWidth + "px";
+      canvas.style.height = window.innerHeight + "px";
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.scale(dpr, dpr);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const stars = [];
+    const STAR_COUNT = 220;
+    for(let i=0;i<STAR_COUNT;i++){
+      stars.push({
+        x: Math.random()*window.innerWidth,
+        y: Math.random()*window.innerHeight,
+        r: Math.random()*1.6 + 0.2,
+        s: Math.random()*0.8 + 0.2,
+        a: Math.random()*0.6 + 0.2
+      });
+    }
+
+    let t = 0;
+    function draw(){
+      t += 0.01;
+      ctx.clearRect(0,0,window.innerWidth, window.innerHeight);
+
+      // Subtle nebula glow
+      const g = ctx.createRadialGradient(
+        window.innerWidth*0.55, window.innerHeight*0.35, 60,
+        window.innerWidth*0.55, window.innerHeight*0.35, 520
+      );
+      g.addColorStop(0, "rgba(160,110,255,0.18)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,window.innerWidth, window.innerHeight);
+
+      // Stars
+      for(const s of stars){
+        s.y += s.s; // drift
+        if(s.y > window.innerHeight+10){ s.y = -10; s.x = Math.random()*window.innerWidth; }
+
+        const twinkle = (Math.sin(t + s.x*0.01) + 1) * 0.15;
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255,255,255,${Math.min(1, s.a + twinkle)})`;
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    // --------- Playful "No" button dodge ----------
+    const noBtn = document.getElementById("noBtn");
+    noBtn.addEventListener("mouseenter", () => {
+      const card = document.querySelector(".card").getBoundingClientRect();
+      const btn = noBtn.getBoundingClientRect();
+
+      // Keep it inside the card area
+      const padding = 14;
+      const maxX = card.width - btn.width - padding;
+      const maxY = 110; // limit vertical chaos to keep it readable
+
+      const x = padding + Math.random()*maxX;
+      const y = padding + Math.random()*maxY;
+
+      noBtn.style.position = "relative";
+      noBtn.style.left = (x - (btn.left - card.left)) + "px";
+      noBtn.style.top  = (y - (btn.top  - card.top )) + "px";
+    });
+
+    // --------- Yes -> confetti + message ----------
+    const yesBtn = document.getElementById("yesBtn");
+    const resultBox = document.getElementById("resultBox");
+    const confettiCanvas = document.getElementById("confetti");
+    const cctx = confettiCanvas.getContext("2d");
+
+    function resizeConfetti(){
+      const dpr2 = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      confettiCanvas.width  = Math.floor(window.innerWidth * dpr2);
+      confettiCanvas.height = Math.floor(window.innerHeight * dpr2);
+      confettiCanvas.style.width = window.innerWidth + "px";
+      confettiCanvas.style.height = window.innerHeight + "px";
+      cctx.setTransform(1,0,0,1,0,0);
+      cctx.scale(dpr2, dpr2);
+    }
+    resizeConfetti();
+    window.addEventListener("resize", resizeConfetti);
+
+    let confetti = [];
+    function launchConfetti(){
+      confettiCanvas.style.display = "block";
+      for(let i=0;i<160;i++){
+        confetti.push({
+          x: window.innerWidth/2 + (Math.random()-0.5)*80,
+          y: window.innerHeight/2 + (Math.random()-0.5)*40,
+          vx: (Math.random()-0.5)*8,
+          vy: (Math.random()-1.2)*9,
+          r: Math.random()*6 + 3,
+          rot: Math.random()*Math.PI,
+          vr: (Math.random()-0.5)*0.25,
+          life: 220 + Math.random()*60
+        });
+      }
+      animateConfetti();
+      setTimeout(()=>{ confettiCanvas.style.display = "none"; confetti = []; }, 3800);
+    }
+
+    function animateConfetti(){
+      cctx.clearRect(0,0,window.innerWidth, window.innerHeight);
+      for(const p of confetti){
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.18;       // gravity
+        p.rot += p.vr;
+        p.life -= 1;
+
+        // draw as small rotated rectangles
+        cctx.save();
+        cctx.translate(p.x, p.y);
+        cctx.rotate(p.rot);
+        cctx.globalAlpha = Math.max(0, Math.min(1, p.life/220));
+        cctx.fillStyle = `hsl(${(p.x + p.y) % 360}, 90%, 65%)`;
+        cctx.fillRect(-p.r/2, -p.r/2, p.r, p.r*0.7);
+        cctx.restore();
+      }
+      confetti = confetti.filter(p => p.life > 0 && p.y < window.innerHeight + 40);
+      if(confetti.length) requestAnimationFrame(animateConfetti);
+    }
+
+    yesBtn.addEventListener("click", () => {
+      resultBox.style.display = "block";
+      resultBox.textContent = YES_MESSAGE;
+      launchConfetti();
+      noBtn.style.opacity = "0.25";
+      noBtn.style.pointerEvents = "none";
+      yesBtn.textContent = "Yesss 🥹💗";
+    });
+
+    // Optional: set name via URL param ?name=...
+    const params = new URLSearchParams(window.location.search);
+    const n = params.get("name");
+    if(n && n.trim().length <= 25){
+      document.getElementById("name").textContent = n.trim();
+    }
+  </script>
+</body>
+</html>
